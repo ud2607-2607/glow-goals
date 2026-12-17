@@ -17,6 +17,15 @@ const STAR_MESSAGES = [
   'All done! Star is fully shining',
 ];
 
+// Greeting word for the device's local time:
+// 5:00-11:59 Morning, 12:00-16:59 Afternoon, otherwise Evening (late night included).
+function greetingFor(date: Date): string {
+  const hour = date.getHours();
+  if (hour >= 5 && hour < 12) return 'Morning';
+  if (hour >= 12 && hour < 17) return 'Afternoon';
+  return 'Evening';
+}
+
 // Today tab: greeting + streak, Star mascot, and today's tasks.
 // Tasks live in local state for now (fake data, nothing is saved).
 export default function TodayScreen() {
@@ -34,7 +43,9 @@ export default function TodayScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         {/* Greeting + streak */}
         <View style={styles.header}>
-          <Text style={[styles.greeting, { color: colors.ink }]}>Morning, {sampleProfile.name}</Text>
+          <Text style={[styles.greeting, { color: colors.ink }]}>
+            {greetingFor(new Date())}, {sampleProfile.name}
+          </Text>
           <View style={[styles.streak, { backgroundColor: colors.card }]}>
             <Ionicons name="flame" size={16} color={colors.accent} />
             <Text style={[styles.streakText, { color: colors.ink }]}>
