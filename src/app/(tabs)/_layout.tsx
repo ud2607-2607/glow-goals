@@ -2,18 +2,18 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
 
-import { useTheme } from '../../theme/useTheme';
+import { useTheme } from '../../theme/ThemeProvider';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
 // One tab icon: filled glyph + accent color when its tab is active,
 // "-outline" glyph + muted color when it isn't.
 function TabIcon({ name, focused, size }: { name: IconName; focused: boolean; size: number }) {
-  const theme = useTheme();
+  const { colors } = useTheme();
   return (
     <Ionicons
       name={focused ? name : (`${name}-outline` as IconName)}
-      color={focused ? theme.accent : theme.muted}
+      color={focused ? colors.accent : colors.muted}
       size={size}
     />
   );
@@ -23,20 +23,27 @@ function TabIcon({ name, focused, size }: { name: IconName; focused: boolean; si
 // The order of <Tabs.Screen> entries sets the order in the bottom bar.
 // `name` must match the file name (index.tsx -> "index").
 export default function TabLayout() {
-  const theme = useTheme();
+  const { colors } = useTheme();
 
   return (
     <Tabs
       screenOptions={{
         // Label colors under the icons, using the same tokens as the icons.
-        tabBarActiveTintColor: theme.accent,
-        tabBarInactiveTintColor: theme.muted,
+        tabBarActiveTintColor: colors.accent,
+        tabBarInactiveTintColor: colors.muted,
+        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.soft },
+        // Top header bar on each tab.
+        headerStyle: { backgroundColor: colors.bg },
+        headerTintColor: colors.ink,
+        headerShadowVisible: false,
+        sceneStyle: { backgroundColor: colors.bg },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
           title: 'Today',
+          headerShown: false, // Today draws its own greeting header
           tabBarIcon: ({ focused, size }) => <TabIcon name="star" focused={focused} size={size} />,
         }}
       />
