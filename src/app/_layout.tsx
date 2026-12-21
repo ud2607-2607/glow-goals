@@ -1,6 +1,8 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
+import LoginScreen from '../components/LoginScreen';
+import { useSession } from '../lib/auth';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
 
 // Root layout: the outermost navigator for the whole app.
@@ -16,6 +18,13 @@ export default function RootLayout() {
 // Split into its own component because useTheme() only works *inside* the provider.
 function RootStack() {
   const { colors } = useTheme();
+  const session = useSession();
+
+  // undefined = still reading the saved session; show the plain background for that instant.
+  if (session === undefined) return null;
+  // Signed out → login screen instead of the tabs.
+  if (session === null) return <LoginScreen />;
+
   return (
     <>
       <StatusBar style={colors.dark ? 'light' : 'dark'} />
