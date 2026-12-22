@@ -28,6 +28,7 @@ export default function CoachScreen() {
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
   const listRef = useRef<FlatList<ChatMessage>>(null);
+  const localId = useRef(0); // ids for messages that aren't saved yet
 
   // Load history when the tab opens.
   useFocusEffect(
@@ -48,7 +49,7 @@ export default function CoachScreen() {
     setThinking(true);
 
     // Show my message straight away with a temporary id, then swap in the saved row.
-    const tempId = `temp-${Date.now()}`;
+    const tempId = `temp-${++localId.current}`;
     const mine: ChatMessage = { id: tempId, role: 'user', content, createdAt: new Date().toISOString() };
     setMessages((prev) => [...(prev ?? []), mine]);
 
@@ -62,7 +63,7 @@ export default function CoachScreen() {
       setMessages((prev) => [
         ...(prev ?? []),
         {
-          id: `err-${Date.now()}`,
+          id: `err-${++localId.current}`,
           role: 'assistant',
           content: "Hmm, that didn't send. Check your connection and try again.",
           createdAt: new Date().toISOString(),
