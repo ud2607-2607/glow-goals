@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { localDateString } from './tasks';
 
 // One chat message as the Coach screen uses it.
 export type ChatMessage = {
@@ -44,7 +45,8 @@ export async function saveMessage(role: 'user' | 'assistant', content: string): 
 // then saves the reply here so it shows up in history next time.
 export async function getCoachReply(_userMessage: string): Promise<ChatMessage> {
   const { data, error } = await supabase.functions.invoke<{ reply?: string; error?: string }>('coach', {
-    body: {},
+    // Local date + timezone so Star schedules tasks on the user's real days.
+    body: { today: localDateString(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
   });
   if (error) throw error;
   if (!data?.reply) throw new Error(data?.error ?? 'Empty reply from coach');
