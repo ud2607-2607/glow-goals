@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -47,6 +48,17 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      {/* Header options live here (not in the root layout), so the layout never lists a route it can't find. */}
+      <Stack.Screen
+        options={{
+          title: 'Settings',
+          headerStyle: { backgroundColor: colors.bg },
+          headerTintColor: colors.accent,
+          headerTitleStyle: { color: colors.ink },
+          headerShadowVisible: false,
+          headerBackTitle: 'Today',
+        }}
+      />
       <Text style={[styles.section, { color: colors.ink }]}>Your name</Text>
       <View style={[card, styles.nameRow]}>
         <TextInput

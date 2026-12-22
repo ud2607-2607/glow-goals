@@ -97,17 +97,6 @@ function RootStack() {
               headerBackTitle: 'Goals',
             }}
           />
-          <Stack.Screen
-            name="settings"
-            options={{
-              title: 'Settings',
-              headerStyle: { backgroundColor: colors.bg },
-              headerTintColor: colors.accent,
-              headerTitleStyle: { color: colors.ink },
-              headerShadowVisible: false,
-              headerBackTitle: 'Today',
-            }}
-          />
         </Stack>
       )}
     </ProfileContext.Provider>
