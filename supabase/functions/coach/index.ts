@@ -24,7 +24,11 @@ const corsHeaders = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
-const anthropic = new Anthropic(); // reads ANTHROPIC_API_KEY from the function's secrets
+// Read a secret/env var and strip stray whitespace or line breaks (easy to paste by accident).
+// A trailing newline makes fetch reject the header with "contains a line break".
+const env = (name: string) => (Deno.env.get(name) ?? '').trim();
+
+const anthropic = new Anthropic({ apiKey: env('ANTHROPIC_API_KEY') });
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -32,11 +36,11 @@ Deno.serve(async (req) => {
 
   // 1. Require a signed-in user (anonymous users count). We verify the token here
   //    instead of relying on the gateway, so the newer publishable/JWT keys both work.
-  const authHeader = req.headers.get('Authorization') ?? '';
-  const token = authHeader.replace(/^Bearer\s+/i, '');
+  const authHeader = (req.headers.get('Authorization') ?? '').trim();
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
   if (!token) return json({ error: 'Missing auth token' }, 401);
 
-  const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+  const supabase = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), {
     global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false },
   });
