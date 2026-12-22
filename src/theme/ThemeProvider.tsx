@@ -1,13 +1,12 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 
-import { DEFAULT_THEME, THEME_NAMES, themes, type ThemeName, type ThemeTokens } from './themes';
+import { DEFAULT_THEME, themes, type ThemeName, type ThemeTokens } from './themes';
 
 // What every component gets back from useTheme().
 type ThemeContextValue = {
   colors: ThemeTokens; // the current theme's tokens
   themeName: ThemeName;
-  setThemeName: (name: ThemeName) => void;
-  cycleTheme: () => void; // jump to the next theme in THEME_NAMES (temporary, for testing)
+  setThemeName: (name: ThemeName) => void; // used on startup (from profiles.theme), onboarding and Settings
 };
 
 // 1. Create the context: an empty "channel" components can read from.
@@ -15,23 +14,15 @@ type ThemeContextValue = {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 // 2. The provider owns the state (which theme is active) and broadcasts it
-//    to every component below it in the tree.
+//    to every component below it in the tree. The root layout sets it from
+//    profiles.theme once the profile has loaded.
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [themeName, setThemeName] = useState<ThemeName>(DEFAULT_THEME);
 
   // useMemo keeps the same object between renders unless themeName changes,
   // so components using the theme only re-render when the theme really changes.
   const value = useMemo<ThemeContextValue>(
-    () => ({
-      colors: themes[themeName],
-      themeName,
-      setThemeName,
-      cycleTheme: () =>
-        setThemeName((current) => {
-          const next = (THEME_NAMES.indexOf(current) + 1) % THEME_NAMES.length;
-          return THEME_NAMES[next];
-        }),
-    }),
+    () => ({ colors: themes[themeName], themeName, setThemeName }),
     [themeName],
   );
 

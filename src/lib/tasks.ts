@@ -85,10 +85,3 @@ export async function fetchStreak(): Promise<number> {
   }
   return streak;
 }
-
-// The user's display name from profiles (null for a fresh anonymous user).
-export async function fetchProfileName(): Promise<string | null> {
-  const { data, error } = await supabase.from('profiles').select('name').maybeSingle();
-  if (error) throw error;
-  return data?.name ?? null;
-}

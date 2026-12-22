@@ -89,6 +89,14 @@ const TOOLS: Anthropic.Tool[] = [
   },
 ];
 
+// How Star talks for each profiles.coach_tone. Only the tone changes, never the plans.
+const TONES: Record<string, string> = {
+  cheerleader: 'Cheerleader: upbeat, excited and celebratory. Lots of encouragement, the occasional emoji.',
+  calm: 'Calm: gentle, steady and reassuring. Unhurried, no exclamation-mark overload, focus on small steps.',
+  tough_love:
+    'Tough love: direct, no-nonsense and motivating. Name excuses and skipped tasks plainly, set clear expectations, but stay kind and never insult.',
+};
+
 const MAX_TOOL_ROUNDS = 5;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -199,7 +207,20 @@ Deno.serve(async (req) => {
   const today = typeof body.today === 'string' && DATE_RE.test(body.today) ? body.today : new Date().toISOString().slice(0, 10);
   const timeZone = typeof body.timeZone === 'string' ? body.timeZone.slice(0, 64) : 'UTC';
   const weekday = new Date(`${today}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
-  const system = `${SYSTEM_PROMPT}\n\nToday is ${weekday}, ${today} (user's timezone: ${timeZone}).`;
+
+  // The user's name and chosen coach tone, from their profile (RLS: own row only).
+  const { data: profile } = await supabase.from('profiles').select('name, coach_tone').maybeSingle();
+  const userName = (profile?.name as string | null)?.trim().slice(0, 40) || null;
+  const tone = TONES[(profile?.coach_tone as string) ?? ''] ?? TONES.cheerleader;
+
+  const system = [
+    SYSTEM_PROMPT,
+    `Tone: ${tone}`,
+    userName ? `The user's name is ${userName}. Use it now and then, naturally.` : '',
+    `Today is ${weekday}, ${today} (user's timezone: ${timeZone}).`,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 
   // 3. Tool loop: call Claude; if it asks for tools, run them and send results back; repeat.
   try {

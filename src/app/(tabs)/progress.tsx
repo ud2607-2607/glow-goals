@@ -1,11 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BarChart } from '../../components/BarChart';
-import { addSampleTasks } from '../../lib/devSeed';
 import { fetchProgress, type Period } from '../../lib/progress';
 import { useTheme } from '../../theme/ThemeProvider';
 
@@ -31,12 +30,11 @@ function chartLabels(period: Period, buckets: { bucket: string }[]) {
 
 // Progress tab: period toggle, summary cards, completions chart, per-goal bars, insight.
 export default function ProgressScreen() {
-  const { colors, themeName, cycleTheme } = useTheme();
+  const { colors } = useTheme();
   const [period, setPeriod] = useState<Period>('week');
   const [data, setData] = useState<ProgressData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [seeding, setSeeding] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -59,20 +57,6 @@ export default function ProgressScreen() {
     await load();
     setRefreshing(false);
   };
-
-  // TEMPORARY (dev only): seed 3 goals + 4 tasks for today.
-  async function onSeed() {
-    setSeeding(true);
-    try {
-      await addSampleTasks();
-      await load();
-      Alert.alert('Added', '4 sample tasks for today. Check the Today tab.');
-    } catch (e) {
-      Alert.alert('Could not add tasks', e instanceof Error ? e.message : String(e));
-    } finally {
-      setSeeding(false);
-    }
-  }
 
   const card = [styles.card, { backgroundColor: colors.card }];
 
@@ -158,31 +142,6 @@ export default function ProgressScreen() {
           <Ionicons name="sparkles" size={22} color={colors.accent} />
           <Text style={[styles.insightText, { color: colors.ink }]}>Star will share tips here soon</Text>
         </View>
-
-        {/* TEMPORARY dev buttons */}
-        <View style={styles.devButtons}>
-          <Pressable
-            onPress={cycleTheme}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.button, { backgroundColor: colors.accent, opacity: pressed ? 0.8 : 1 }]}
-          >
-            <Text style={[styles.buttonText, { color: colors.card }]}>Switch theme</Text>
-          </Pressable>
-          <Text style={{ color: colors.muted }}>Current: {themeName}</Text>
-          {__DEV__ && (
-            <Pressable
-              onPress={onSeed}
-              disabled={seeding}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.button,
-                { backgroundColor: colors.soft, opacity: pressed || seeding ? 0.7 : 1 },
-              ]}
-            >
-              <Text style={[styles.buttonText, { color: colors.ink }]}>{seeding ? 'Adding…' : 'Add sample tasks'}</Text>
-            </Pressable>
-          )}
-        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -220,7 +179,4 @@ const styles = StyleSheet.create({
   fill: { height: '100%', borderRadius: 999 },
   insight: { flexDirection: 'row', alignItems: 'center' },
   insightText: { fontSize: 15, fontWeight: '600', flexShrink: 1 },
-  devButtons: { alignItems: 'center', gap: 12, marginTop: 8 },
-  button: { paddingHorizontal: 22, paddingVertical: 12, borderRadius: 999 },
-  buttonText: { fontSize: 16, fontWeight: '600' },
 });

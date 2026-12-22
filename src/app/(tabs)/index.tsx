@@ -1,18 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { StarMascot, glowLevel } from '../../components/StarMascot';
 import { TaskRow } from '../../components/TaskRow';
 import {
-  fetchProfileName,
   fetchStreak,
   fetchTodayTasks,
   setTaskCompleted,
   type TodayTask,
 } from '../../lib/tasks';
+import { useProfile } from '../../lib/profile';
 import { useTheme } from '../../theme/ThemeProvider';
 
 // What Star says at each glow level (0-4).
@@ -37,15 +37,15 @@ function greetingFor(date: Date): string {
 export default function TodayScreen() {
   const { colors } = useTheme();
   const [tasks, setTasks] = useState<TodayTask[] | null>(null); // null = first load
-  const [name, setName] = useState<string | null>(null);
+  const { profile } = useProfile();
+  const name = profile.name;
   const [streak, setStreak] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [t, n, s] = await Promise.all([fetchTodayTasks(), fetchProfileName(), fetchStreak()]);
+      const [t, s] = await Promise.all([fetchTodayTasks(), fetchStreak()]);
       setTasks(t);
-      setName(n);
       setStreak(s);
     } catch (e) {
       console.warn('Loading Today failed:', e);
@@ -107,6 +107,14 @@ export default function TodayScreen() {
             <Ionicons name="flame" size={16} color={colors.accent} />
             <Text style={[styles.streakText, { color: colors.ink }]}>{streak}-day streak</Text>
           </View>
+          <Pressable
+            onPress={() => router.push('/settings')}
+            accessibilityRole="button"
+            accessibilityLabel="Settings"
+            hitSlop={10}
+          >
+            <Ionicons name="settings-outline" size={24} color={colors.muted} />
+          </Pressable>
         </View>
 
         {/* Star card */}
@@ -146,7 +154,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { padding: 20, gap: 16 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  greeting: { fontSize: 26, fontWeight: '700', flexShrink: 1 },
+  greeting: { fontSize: 26, fontWeight: '700', flex: 1 },
   streak: {
     flexDirection: 'row',
     alignItems: 'center',
