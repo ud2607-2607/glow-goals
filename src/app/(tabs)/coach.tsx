@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -11,6 +11,7 @@ import {
   Text,
   TextInput,
   View,
+  type TextInputInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -26,6 +27,9 @@ export default function CoachScreen() {
   const insets = useSafeAreaInsets();
   const [messages, setMessages] = useState<ChatMessage[] | null>(null); // null = loading
   const [input, setInput] = useState('');
+  const inputRef = useRef<TextInputInstance>(null);
+  // "+ New goal" on the Goals tab opens Coach with ?prefill=...
+  const { prefill } = useLocalSearchParams<{ prefill?: string }>();
   const [thinking, setThinking] = useState(false);
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const localId = useRef(0); // ids for messages that aren't saved yet
@@ -40,6 +44,16 @@ export default function CoachScreen() {
           setMessages((prev) => prev ?? []);
         });
     }, []),
+  );
+
+  // Apply a prefill once, focus the input, then clear the param so it doesn't re-apply.
+  useFocusEffect(
+    useCallback(() => {
+      if (!prefill) return;
+      setInput(prefill);
+      router.setParams({ prefill: undefined });
+      setTimeout(() => inputRef.current?.focus(), 300);
+    }, [prefill]),
   );
 
   async function send(text: string) {
@@ -136,6 +150,7 @@ export default function CoachScreen() {
       {/* Input bar */}
       <View style={[styles.inputBar, { backgroundColor: colors.bg }]}>
         <TextInput
+          ref={inputRef}
           value={input}
           onChangeText={setInput}
           placeholder="Tell Star anything"

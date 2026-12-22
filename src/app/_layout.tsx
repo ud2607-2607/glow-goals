@@ -28,6 +28,16 @@ function RootStack() {
       <StatusBar style={colors.dark ? 'light' : 'dark'} />
       <Stack screenOptions={{ contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="goal/[id]"
+          options={{
+            headerStyle: { backgroundColor: colors.bg },
+            headerTintColor: colors.accent,
+            headerTitleStyle: { color: colors.ink },
+            headerShadowVisible: false,
+            headerBackTitle: 'Goals',
+          }}
+        />
       </Stack>
     </>
   );
