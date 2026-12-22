@@ -1,11 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { StarMascot, glowLevel } from '../../components/StarMascot';
 import { TaskRow } from '../../components/TaskRow';
-import { sampleProfile, sampleTasks } from '../../data/sample';
+import {
+  fetchProfileName,
+  fetchStreak,
+  fetchTodayTasks,
+  setTaskCompleted,
+  type TodayTask,
+} from '../../lib/tasks';
 import { useTheme } from '../../theme/ThemeProvider';
 
 // What Star says at each glow level (0-4).
@@ -26,31 +33,79 @@ function greetingFor(date: Date): string {
   return 'Evening';
 }
 
-// Today tab: greeting + streak, Star mascot, and today's tasks.
-// Tasks live in local state for now (fake data, nothing is saved).
+// Today tab: greeting + streak, Star mascot, and today's tasks from Supabase.
 export default function TodayScreen() {
   const { colors } = useTheme();
-  const [tasks, setTasks] = useState(sampleTasks);
+  const [tasks, setTasks] = useState<TodayTask[] | null>(null); // null = first load
+  const [name, setName] = useState<string | null>(null);
+  const [streak, setStreak] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const doneCount = tasks.filter((t) => t.done).length;
-  const level = glowLevel(doneCount, tasks.length);
+  const load = useCallback(async () => {
+    try {
+      const [t, n, s] = await Promise.all([fetchTodayTasks(), fetchProfileName(), fetchStreak()]);
+      setTasks(t);
+      setName(n);
+      setStreak(s);
+    } catch (e) {
+      console.warn('Loading Today failed:', e);
+      setTasks((prev) => prev ?? []);
+    }
+  }, []);
 
-  const toggleTask = (id: string) =>
-    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
+  // Reload whenever the tab comes into focus (e.g. after adding sample tasks on Progress).
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  };
+
+  const list = tasks ?? [];
+  const doneCount = list.filter((t) => t.completedAt !== null).length;
+  const level = glowLevel(doneCount, list.length);
+
+  // Optimistic toggle: flip the checkbox in local state immediately, save in the
+  // background, and put it back if the save fails.
+  const toggleTask = async (id: string) => {
+    const task = list.find((t) => t.id === id);
+    if (!task) return;
+    const wasDone = task.completedAt !== null;
+    const previous = task.completedAt;
+    const patch = (completedAt: string | null) =>
+      setTasks((prev) => prev && prev.map((t) => (t.id === id ? { ...t, completedAt } : t)));
+
+    patch(wasDone ? null : new Date().toISOString()); // 1. update the UI now
+    try {
+      const saved = await setTaskCompleted(id, !wasDone); // 2. save to Supabase
+      patch(saved); // 3. use the server's timestamp
+      fetchStreak().then(setStreak).catch(() => {});
+    } catch (e) {
+      patch(previous); // 4. roll back on failure
+      Alert.alert("Couldn't save", e instanceof Error ? e.message : 'Please try again.');
+    }
+  };
 
   return (
     <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.bg }]}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />}
+      >
         {/* Greeting + streak */}
         <View style={styles.header}>
           <Text style={[styles.greeting, { color: colors.ink }]}>
-            {greetingFor(new Date())}, {sampleProfile.name}
+            {greetingFor(new Date())}
+            {name ? `, ${name}` : ''}
           </Text>
           <View style={[styles.streak, { backgroundColor: colors.card }]}>
             <Ionicons name="flame" size={16} color={colors.accent} />
-            <Text style={[styles.streakText, { color: colors.ink }]}>
-              {sampleProfile.streakDays}-day streak
-            </Text>
+            <Text style={[styles.streakText, { color: colors.ink }]}>{streak}-day streak</Text>
           </View>
         </View>
 
@@ -59,17 +114,29 @@ export default function TodayScreen() {
           <StarMascot level={level} />
           <Text style={[styles.starMessage, { color: colors.ink }]}>{STAR_MESSAGES[level]}</Text>
           <Text style={[styles.count, { color: colors.muted }]}>
-            {doneCount} of {tasks.length} done
+            {doneCount} of {list.length} done
           </Text>
         </View>
 
         {/* Tasks */}
         <Text style={[styles.sectionTitle, { color: colors.ink }]}>Today&apos;s tasks</Text>
-        <View style={styles.list}>
-          {tasks.map((task) => (
-            <TaskRow key={task.id} task={task} onToggle={toggleTask} />
-          ))}
-        </View>
+        {tasks === null ? (
+          <ActivityIndicator color={colors.accent} style={styles.loading} />
+        ) : list.length === 0 ? (
+          <View style={[styles.empty, { backgroundColor: colors.card }]}>
+            <Ionicons name="sparkles" size={28} color={colors.accent} />
+            <Text style={[styles.emptyTitle, { color: colors.ink }]}>Nothing planned for today</Text>
+            <Text style={[styles.emptyBody, { color: colors.muted }]}>
+              Chat with Star on the Coach tab to turn a goal into a plan.
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.list}>
+            {list.map((task) => (
+              <TaskRow key={task.id} task={task} onToggle={toggleTask} />
+            ))}
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -94,4 +161,8 @@ const styles = StyleSheet.create({
   count: { fontSize: 13 },
   sectionTitle: { fontSize: 18, fontWeight: '700', marginTop: 4 },
   list: { gap: 10 },
+  loading: { marginTop: 24 },
+  empty: { alignItems: 'center', padding: 24, borderRadius: 18, gap: 8 },
+  emptyTitle: { fontSize: 16, fontWeight: '600' },
+  emptyBody: { fontSize: 14, textAlign: 'center' },
 });

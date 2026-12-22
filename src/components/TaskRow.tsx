@@ -1,11 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { SampleTask } from '../data/sample';
+import type { TodayTask } from '../lib/tasks';
 import { useTheme } from '../theme/ThemeProvider';
 
 type Props = {
-  task: SampleTask;
+  task: TodayTask;
   onToggle: (id: string) => void;
 };
 
@@ -13,13 +13,14 @@ type Props = {
 // Tapping anywhere on the card toggles it.
 export function TaskRow({ task, onToggle }: Props) {
   const { colors } = useTheme();
+  const done = task.completedAt !== null;
 
   return (
     <Pressable
       onPress={() => onToggle(task.id)}
       accessibilityRole="checkbox"
-      accessibilityState={{ checked: task.done }}
-      accessibilityLabel={`${task.title}, goal: ${task.goal}`}
+      accessibilityState={{ checked: done }}
+      accessibilityLabel={`${task.title}, goal: ${task.goalTitle}`}
       style={({ pressed }) => [
         styles.card,
         { backgroundColor: colors.card, opacity: pressed ? 0.7 : 1 },
@@ -28,26 +29,26 @@ export function TaskRow({ task, onToggle }: Props) {
       <View
         style={[
           styles.checkbox,
-          task.done
+          done
             ? { backgroundColor: colors.accent, borderColor: colors.accent }
             : { borderColor: colors.muted },
         ]}
       >
-        {task.done && <Ionicons name="checkmark" size={18} color={colors.card} />}
+        {done && <Ionicons name="checkmark" size={18} color={colors.card} />}
       </View>
 
       <View style={styles.textCol}>
         <Text
           style={[
             styles.title,
-            { color: task.done ? colors.muted : colors.ink },
-            task.done && styles.titleDone,
+            { color: done ? colors.muted : colors.ink },
+            done && styles.titleDone,
           ]}
         >
           {task.title}
         </Text>
         <View style={[styles.tag, { backgroundColor: colors.soft }]}>
-          <Text style={[styles.tagText, { color: colors.ink }]}>{task.goal}</Text>
+          <Text style={[styles.tagText, { color: colors.ink }]}>{task.goalTitle}</Text>
         </View>
       </View>
     </Pressable>
