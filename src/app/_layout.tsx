@@ -1,7 +1,6 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
-import LoginScreen from '../components/LoginScreen';
 import { useSession } from '../lib/auth';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
 
@@ -20,10 +19,9 @@ function RootStack() {
   const { colors } = useTheme();
   const session = useSession();
 
-  // undefined = still reading the saved session; show the plain background for that instant.
-  if (session === undefined) return null;
-  // Signed out → login screen instead of the tabs.
-  if (session === null) return <LoginScreen />;
+  // Wait until we have a session (saved or freshly anonymous) before showing the tabs,
+  // so every screen can assume a user id exists.
+  if (!session) return null;
 
   return (
     <>

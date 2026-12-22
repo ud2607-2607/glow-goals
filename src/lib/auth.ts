@@ -1,8 +1,11 @@
 import type { Session } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { supabase } from './supabase';
+
+// NOTE: magic-link helpers below are currently unused. We'll reuse this flow (and add
+// Apple/Google) to upgrade anonymous accounts into permanent ones later.
 
 // Send a magic link. The link opens the app (glow://...) and we finish sign-in there.
 export async function sendMagicLink(email: string) {
@@ -33,20 +36,27 @@ export async function completeSignInFromUrl(url: string) {
 
 export const signOut = () => supabase.auth.signOut();
 
-// Current session (undefined = still loading, null = signed out). Also listens for magic-link URLs.
+// Current session (undefined = still loading). If there's no saved session we sign in
+// anonymously, so every user gets a real auth.users id (and RLS works) with no login screen.
+// The session is persisted in AsyncStorage, so the same anonymous user comes back next launch.
 export function useSession() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
-  const url = Linking.useLinkingURL();
+  const signingIn = useRef(false); // guard against double sign-in (e.g. React strict mode)
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (data.session) {
+        setSession(data.session);
+      } else if (!signingIn.current) {
+        signingIn.current = true;
+        const { data: anon, error } = await supabase.auth.signInAnonymously();
+        if (error) console.warn('Anonymous sign-in failed:', error.message);
+        setSession(anon.session ?? null);
+      }
+    });
     const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
-
-  useEffect(() => {
-    if (url) completeSignInFromUrl(url).catch(() => {});
-  }, [url]);
 
   return session;
 }
