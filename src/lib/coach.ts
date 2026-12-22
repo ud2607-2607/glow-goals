@@ -39,15 +39,16 @@ export async function saveMessage(role: 'user' | 'assistant', content: string): 
   return toMessage(data as MessageRow);
 }
 
-const PLACEHOLDER_REPLY = "I'm still learning to coach — real answers coming soon!";
-
-// Get Star's reply to the user's latest message.
-// PLACEHOLDER: waits 1s and returns a canned answer. Swap this body for a call to
-// the `coach` Edge Function (supabase.functions.invoke('coach', { body: { message } })),
-// which will save the reply itself and may return quick-reply chips.
+// Get Star's reply to the user's latest message (which must already be saved).
+// Calls the `coach` Edge Function, which reads recent history and asks Claude,
+// then saves the reply here so it shows up in history next time.
 export async function getCoachReply(_userMessage: string): Promise<ChatMessage> {
-  await new Promise((resolve) => setTimeout(resolve, 1000));
-  return saveMessage('assistant', PLACEHOLDER_REPLY);
+  const { data, error } = await supabase.functions.invoke<{ reply?: string; error?: string }>('coach', {
+    body: {},
+  });
+  if (error) throw error;
+  if (!data?.reply) throw new Error(data?.error ?? 'Empty reply from coach');
+  return saveMessage('assistant', data.reply);
 }
 
 // Chips shown when the chat is empty, to get the conversation started.
