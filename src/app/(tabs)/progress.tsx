@@ -133,7 +133,7 @@ export default function ProgressScreen() {
                 data.goals.map((g) => {
                   const pct = g.scheduled ? g.completed / g.scheduled : 0;
                   return (
-                    <View key={g.goalId} style={styles.goalRow}>
+                    <View key={g.goalId ?? 'personal'} style={styles.goalRow}>
                       <View style={styles.goalHeader}>
                         <Text style={[styles.goalTitle, { color: colors.ink }]} numberOfLines={1}>
                           {g.title}

@@ -4,7 +4,7 @@ import { supabase } from './supabase';
 export type TodayTask = {
   id: string;
   title: string;
-  goalTitle: string;
+  goalTitle: string; // 'Personal' when the task has no goal
   completedAt: string | null;
 };
 
@@ -16,12 +16,22 @@ export function localDateString(date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
+// Tag shown for tasks that don't belong to a goal.
+export const PERSONAL_TAG = 'Personal';
+
+// Goal title from an embedded `goals(title)` join; null goal → 'Personal'.
+export function goalTitleOf(goals: unknown): string {
+  const g = (Array.isArray(goals) ? goals[0] : goals) as { title?: string } | null;
+  return g?.title ?? PERSONAL_TAG;
+}
+
 // Today's tasks for the signed-in user. RLS already limits rows to this user,
-// so no user_id filter is needed. `goals(title)` is an embedded join over tasks.goal_id.
+// so no user_id filter is needed. `goals(title)` is a LEFT join over tasks.goal_id,
+// so tasks without a goal are included.
 export async function fetchTodayTasks(): Promise<TodayTask[]> {
   const { data, error } = await supabase
     .from('tasks')
-    .select('id, title, completed_at, goals!inner(title)')
+    .select('id, title, completed_at, goals(title)')
     .eq('scheduled_date', localDateString())
     .eq('skipped', false)
     .order('title');
@@ -30,7 +40,7 @@ export async function fetchTodayTasks(): Promise<TodayTask[]> {
     id: row.id,
     title: row.title,
     completedAt: row.completed_at,
-    goalTitle: (row.goals as unknown as { title: string }).title,
+    goalTitle: goalTitleOf(row.goals),
   }));
 }
 

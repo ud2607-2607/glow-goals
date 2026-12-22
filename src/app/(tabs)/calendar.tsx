@@ -3,6 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { AddTaskSheet } from '../../components/AddTaskSheet';
 import { TaskRow } from '../../components/TaskRow';
 import { fetchMonthTasks, type CalendarTask } from '../../lib/calendar';
 import { localDateString, setTaskCompleted } from '../../lib/tasks';
@@ -36,21 +37,26 @@ export default function CalendarScreen() {
   const [month, setMonth] = useState(now.getMonth());
   const [selected, setSelected] = useState(todayKey);
   const [tasks, setTasks] = useState<CalendarTask[] | null>(null);
+  const [adding, setAdding] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      setTasks(await fetchMonthTasks(year, month));
-    } catch (e) {
-      console.warn('Loading calendar failed:', e);
-      setTasks((prev) => prev ?? []);
-    }
-  }, [year, month]);
+  const [reloadKey, setReloadKey] = useState(0); // bump to refetch (e.g. after adding a task)
 
-  // Reload when the tab opens and whenever the month changes.
+  // Load the visible month when the tab opens, the month changes, or reloadKey bumps.
   useFocusEffect(
     useCallback(() => {
-      load();
-    }, [load]),
+      let cancelled = false; // ignore a slow response for a month we've already left
+      fetchMonthTasks(year, month)
+        .then((t) => !cancelled && setTasks(t))
+        .catch((e) => {
+          console.warn('Loading calendar failed:', e);
+          if (!cancelled) setTasks((prev) => prev ?? []);
+        });
+      return () => {
+        cancelled = true;
+      };
+      // reloadKey is intentional: bumping it re-runs this fetch.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [year, month, reloadKey]),
   );
 
   // Group tasks by day once per load: { '2026-12-21': [...] }.
@@ -59,6 +65,18 @@ export default function CalendarScreen() {
     for (const t of tasks ?? []) (map[t.scheduledDate] ??= []).push(t);
     return map;
   }, [tasks]);
+
+  const onCurrentMonth = year === now.getFullYear() && month === now.getMonth();
+
+  // Jump back to the current month and select today.
+  function goToToday() {
+    if (!onCurrentMonth) {
+      setYear(now.getFullYear());
+      setMonth(now.getMonth());
+      setTasks(null);
+    }
+    setSelected(todayKey);
+  }
 
   function changeMonth(delta: number) {
     const d = new Date(year, month + delta, 1);
@@ -90,6 +108,10 @@ export default function CalendarScreen() {
   const cells = monthCells(year, month);
   const selectedTasks = byDay[selected] ?? [];
   const selectedDate = new Date(`${selected}T12:00:00`);
+  const selectedLabel =
+    selected === todayKey
+      ? 'Today'
+      : selectedDate.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={styles.content}>
@@ -102,9 +124,19 @@ export default function CalendarScreen() {
           <Text style={[styles.monthTitle, { color: colors.ink }]}>
             {MONTH_NAMES[month]} {year}
           </Text>
-          <Pressable onPress={() => changeMonth(1)} accessibilityRole="button" accessibilityLabel="Next month" hitSlop={12}>
-            <Ionicons name="chevron-forward" size={22} color={colors.accent} />
-          </Pressable>
+          <View style={styles.headerRight}>
+            <Pressable
+              onPress={goToToday}
+              accessibilityRole="button"
+              accessibilityLabel="Jump to today"
+              style={[styles.todayButton, { borderColor: colors.accent }]}
+            >
+              <Text style={[styles.todayText, { color: colors.accent }]}>Today</Text>
+            </Pressable>
+            <Pressable onPress={() => changeMonth(1)} accessibilityRole="button" accessibilityLabel="Next month" hitSlop={12}>
+              <Ionicons name="chevron-forward" size={22} color={colors.accent} />
+            </Pressable>
+          </View>
         </View>
 
         {/* Weekday labels */}
@@ -163,11 +195,18 @@ export default function CalendarScreen() {
       </View>
 
       {/* Selected day's tasks */}
-      <Text style={[styles.sectionTitle, { color: colors.ink }]}>
-        {selected === todayKey
-          ? 'Today'
-          : selectedDate.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
-      </Text>
+      <View style={styles.sectionHeader}>
+        <Text style={[styles.sectionTitle, { color: colors.ink }]}>{selectedLabel}</Text>
+        <Pressable
+          onPress={() => setAdding(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`Add task for ${selectedLabel}`}
+          style={[styles.addButton, { backgroundColor: colors.accent }]}
+        >
+          <Ionicons name="add" size={16} color={colors.card} />
+          <Text style={[styles.addText, { color: colors.card }]}>Add task</Text>
+        </Pressable>
+      </View>
       {tasks === null ? (
         <ActivityIndicator color={colors.accent} />
       ) : selectedTasks.length === 0 ? (
@@ -181,6 +220,14 @@ export default function CalendarScreen() {
           ))}
         </View>
       )}
+
+      <AddTaskSheet
+        visible={adding}
+        date={selected}
+        dateLabel={selectedDate.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
+        onClose={() => setAdding(false)}
+        onSaved={() => setReloadKey((k) => k + 1)}
+      />
     </ScrollView>
   );
 }
@@ -198,7 +245,13 @@ const styles = StyleSheet.create({
   dayText: { fontSize: 15 },
   bold: { fontWeight: '700' },
   dot: { width: 6, height: 6, borderRadius: 3, borderWidth: 1.5 },
-  sectionTitle: { fontSize: 18, fontWeight: '700', marginTop: 4 },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  todayButton: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+  todayText: { fontSize: 13, fontWeight: '600' },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
+  sectionTitle: { fontSize: 18, fontWeight: '700', flexShrink: 1 },
+  addButton: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  addText: { fontSize: 14, fontWeight: '600' },
   list: { gap: 10 },
   empty: { alignItems: 'center' },
 });

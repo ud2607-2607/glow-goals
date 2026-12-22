@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import { localDateString, type TodayTask } from './tasks';
+import { goalTitleOf, localDateString, logEvent, type TodayTask } from './tasks';
 
 // A task plus the day it's scheduled on ('YYYY-MM-DD').
 export type CalendarTask = TodayTask & { scheduledDate: string };
@@ -12,13 +12,14 @@ export function monthRange(year: number, month: number) {
   };
 }
 
-// Every (non-skipped) task in the visible month, in one query, with its goal title.
+// Every (non-skipped) task in the visible month, in one query, with its goal title
+// (LEFT join, so tasks without a goal are included and tagged 'Personal').
 // RLS limits rows to the signed-in user.
 export async function fetchMonthTasks(year: number, month: number): Promise<CalendarTask[]> {
   const { start, end } = monthRange(year, month);
   const { data, error } = await supabase
     .from('tasks')
-    .select('id, title, completed_at, scheduled_date, goals!inner(title)')
+    .select('id, title, completed_at, scheduled_date, goals(title)')
     .gte('scheduled_date', start)
     .lte('scheduled_date', end)
     .eq('skipped', false)
@@ -30,6 +31,29 @@ export async function fetchMonthTasks(year: number, month: number): Promise<Cale
     title: row.title,
     completedAt: row.completed_at,
     scheduledDate: row.scheduled_date,
-    goalTitle: (row.goals as unknown as { title: string }).title,
+    goalTitle: goalTitleOf(row.goals),
   }));
+}
+
+export type GoalOption = { id: string; title: string };
+
+// The user's active goals, for the "Add task" goal picker.
+export async function fetchGoalOptions(): Promise<GoalOption[]> {
+  const { data, error } = await supabase.from('goals').select('id, title').eq('status', 'active').order('title');
+  if (error) throw error;
+  return data;
+}
+
+// Add a task by hand (goalId null = Personal) and log a task_created event.
+export async function createTask(title: string, scheduledDate: string, goalId: string | null) {
+  const { data, error } = await supabase
+    .from('tasks')
+    .insert({ title, scheduled_date: scheduledDate, goal_id: goalId })
+    .select('id')
+    .single();
+  if (error) throw error;
+  logEvent('task_created', data.id, { source: 'manual', goal_id: goalId, scheduled_date: scheduledDate }).catch((e) =>
+    console.warn('Event log failed:', e),
+  );
+  return data.id as string;
 }

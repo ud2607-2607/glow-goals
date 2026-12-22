@@ -5,7 +5,7 @@ export type Period = 'week' | 'month' | 'year';
 
 export type Summary = { completed: number; scheduled: number; completionRate: number; bestStreak: number };
 export type Bucket = { bucket: string; completed: number }; // bucket = 'YYYY-MM-DD' (start of day/month)
-export type GoalProgress = { goalId: string; title: string; completed: number; scheduled: number };
+export type GoalProgress = { goalId: string | null; title: string; completed: number; scheduled: number }; // goalId null = Personal
 
 // The phone's IANA timezone, so the database groups by the user's local day.
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -58,7 +58,7 @@ export async function fetchProgress(period: Period) {
       completed: Number(b.completed),
     })) as Bucket[],
     goals: (goals.data as Record<string, unknown>[]).map((g) => ({
-      goalId: String(g.goal_id),
+      goalId: g.goal_id == null ? null : String(g.goal_id),
       title: String(g.title),
       completed: Number(g.completed),
       scheduled: Number(g.scheduled),
