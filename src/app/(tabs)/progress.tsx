@@ -77,13 +77,11 @@ export default function ProgressScreen() {
   const card = [styles.card, { backgroundColor: colors.card }];
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.bg }]}>
+    <SafeAreaView edges={[]} style={[styles.safe, { backgroundColor: colors.bg }]}>
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />}
       >
-        <Text style={[styles.title, { color: colors.ink }]}>Progress</Text>
-
         {/* Week / Month / Year toggle */}
         <View style={[styles.toggle, { backgroundColor: colors.card }]}>
           {PERIODS.map((p) => {
@@ -205,7 +203,6 @@ function Stat({ icon, value, label }: { icon: keyof typeof Ionicons.glyphMap; va
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { padding: 20, gap: 16 },
-  title: { fontSize: 26, fontWeight: '700' },
   toggle: { flexDirection: 'row', borderRadius: 999, padding: 4 },
   toggleItem: { flex: 1, paddingVertical: 8, borderRadius: 999, alignItems: 'center' },
   toggleText: { fontSize: 14, fontWeight: '600' },
